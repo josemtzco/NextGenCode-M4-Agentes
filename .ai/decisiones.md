@@ -86,3 +86,22 @@
   - Comprobar el paralelo leyendo el log: no distingue si los hilos corrieron juntos.
   - Sin cambio en la página: `qa-e2e` no tendría nada nuevo que probar.
 - **Por qué:** cada punto de la spec tiene que poder comprobarse desde afuera, sin tocar lo de las sesiones 1 a 4.
+
+## 2026-11-30 · Reto M4 (fase 3): decisiones tomadas durante la corrida de la fábrica
+
+- **Decisión:**
+  - Los fallos de estilo en `product/tests/` los corrige `qa-unit`, aunque la tabla del paso 8 de `/factory` no lo
+    nombra: es el único agente que escribe en `tests/`, igual que `qa-e2e` corrige `e2e/`.
+  - Se queda la barrera propia de la caché contra PII (`may_hold_personal_data` en `answer_cache.py`) como
+    segunda defensa, además de `input_had_pii`, que conecta `security` con la detección real.
+  - Se aceptan dos módulos que el plan no tenía, `app/screening.py` (security) y `app/request_hooks.py`
+    (observability), para que `main.py` quede debajo del tope de 1000 líneas de pylint.
+  - La persona borró a mano `app/_metrics_tail.tmp`, un archivo sin uso que creó `observability` por error. Ningún
+    agente puede borrar archivos y el orquestador no edita `product/`.
+- **Alternativas:**
+  - Escalar a una persona el estilo de `tests/` (no hacía falta: el dueño era claro).
+  - Quitar la barrera de la caché (se pierde la defensa si falla la detección).
+  - Subir el tope de líneas de pylint (contradice QA.md).
+  - Dejar el `.tmp` (entraba en la imagen).
+- **Por qué:** cada cambio lo hace el dueño de esos archivos, y las compuertas y `qa-style` lo comprueban sin
+  relajar ninguna regla.
