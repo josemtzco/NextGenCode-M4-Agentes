@@ -128,9 +128,15 @@ class RecordingModel:
 def test_history_window_sends_only_the_last_messages_and_the_question(
     make_observed_client,
 ):
-    """Con ``HISTORY_WINDOW=2`` el modelo ve dos mensajes viejos y la pregunta."""
+    """Con ``HISTORY_WINDOW=2`` el modelo ve dos mensajes viejos y la pregunta.
+
+    Usa el agente único (``MULTI_AGENT=false``): con el supervisor, «Hola» se
+    clasifica primero con un solo mensaje y nunca llega a un especialista.
+    """
     model = RecordingModel()
-    client = make_observed_client(model=model, HISTORY_WINDOW="2")
+    client = make_observed_client(
+        model=model, HISTORY_WINDOW="2", MULTI_AGENT="false"
+    )
     history = [dict(message) for message in FOUR_MESSAGE_HISTORY]
 
     response = client.post("/ask", json={"question": "Hola", "history": history})

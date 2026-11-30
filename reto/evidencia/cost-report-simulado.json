@@ -1,0 +1,29 @@
+{
+  "baseline": {
+    "env": {
+      "MULTI_AGENT": "false",
+      "ROUTING": "false",
+      "HISTORY_WINDOW": "1000",
+      "ANSWER_CACHE_TTL_SECONDS": "0"
+    },
+    "quality": 1.0,
+    "cost_usd": 0.001790154,
+    "input_tokens": 2142,
+    "requests": 24,
+    "cache_hits": 0,
+    "cost_per_request_usd": 7.458975e-05
+  },
+  "optimized": {
+    "env": {
+      "ANSWER_CACHE_TTL_SECONDS": "300"
+    },
+    "quality": 1.0,
+    "cost_usd": 0.00018440999999999998,
+    "input_tokens": 1282,
+    "requests": 24,
+    "cache_hits": 8,
+    "cost_per_request_usd": 7.683749999999999e-06
+  },
+  "savings_pct": 89.7,
+  "passed": true
+}

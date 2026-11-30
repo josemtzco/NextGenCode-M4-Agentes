@@ -1,6 +1,6 @@
-# 0012. Entrega: contenedor, CI en cuatro etapas y Render solo si el CI pasa
+# 0012. Entrega: contenedor, CI en seis trabajos y Render solo si el CI pasa
 
-Estado: propuesto.
+Estado: propuesto; modificado por 0016 (agrega los trabajos `secrets` y `pip-audit` al CI)
 
 ## Contexto
 
@@ -12,9 +12,13 @@ etapa del pipeline, nada se debe publicar si una etapa falla, y ningún secreto 
 - `Dockerfile` sobre `python:3.12-slim`, con un usuario sin privilegios y `WORKDIR` en la raíz del producto.
   `CMD` en forma de shell: `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}`. `.dockerignore` deja fuera
   `.env`, `tests/`, `e2e/` y los cachés.
-- `.github/workflows/ci.yml` corre en cada push y en cada pull request, con cuatro trabajos encadenados con
-  `needs`: `style` (pylint, 88 columnas) -> `unit` (pytest y BDD, cobertura de 80 % o más) -> `e2e` (Playwright
-  con `fake` y una clave de ejemplo puesta en `API_KEYS` y en `E2E_API_KEY`) -> `docker` (`docker build`).
+- `.github/workflows/ci.yml` corre en cada push y en cada pull request. La decisión original eran cuatro trabajos
+  encadenados; el ADR 0016 agrega dos al principio, y hoy son seis:
+  - `secrets` (gitleaks sobre todo el historial) y `pip-audit` (`pip-audit -r requirements.txt`) corren en
+    paralelo.
+  - `style` (pylint, 88 columnas) necesita a los dos (`needs: [secrets, pip-audit]`).
+  - Sigue la cadena con `needs`: `style` -> `unit` (pytest y BDD, cobertura de 80 % o más) -> `e2e` (Playwright
+    con `fake` y una clave de ejemplo puesta en `API_KEYS` y en `E2E_API_KEY`) -> `docker` (`docker build`).
 - `render.yaml`: un servicio web que se llama igual que el repositorio, con `runtime: docker`, `plan: free`,
   `healthCheckPath: /health` y `autoDeployTrigger: checksPass`. Variables fijas: `ENVIRONMENT=production`,
   `MODEL_PROVIDER=gateway`, `HIDE_INPUTS=true` y `HIDE_OUTPUTS=true`. `API_KEYS`, `CF_ACCOUNT_ID` y

@@ -157,9 +157,17 @@
       item.appendChild(line);
     }
 
+    // Texto de los agentes que participaron en una respuesta. Cada respuesta
+    // lo muestra en un elemento data-testid="agents", pintado con textContent.
+    function agentsText(agents) {
+      return agents.length
+        ? "Agentes: " + agents.join(", ")
+        : "Agentes: ninguno (respondió el supervisor)";
+    }
+
     // Agrega un mensaje a la conversación pintando siempre con textContent.
     // El request_id se muestra para que la persona lo pase a soporte.
-    function addMessage(kind, text, tools, requestId) {
+    function addMessage(kind, text, tools, requestId, agents) {
       const item = document.createElement("div");
       item.className = "message " + kind;
       const body = document.createElement("span");
@@ -172,6 +180,9 @@
             ? "Herramientas usadas: " + tools.join(", ")
             : "Herramientas usadas: ninguna"
         );
+      }
+      if (agents !== undefined) {
+        addDetail(item, agentsText(agents), "agents");
       }
       if (requestId) {
         addDetail(item, "request_id: " + requestId, "request-id");
@@ -235,7 +246,8 @@
         "assistant",
         data.answer,
         data.tools_used || [],
-        data.request_id || headerId
+        data.request_id || headerId,
+        data.agents_used || []
       );
     }
 

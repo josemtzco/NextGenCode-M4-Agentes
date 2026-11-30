@@ -7,6 +7,7 @@ a partir de un diccionario de variables de entorno, nunca del entorno real.
 import io
 import json
 import sys
+import threading
 from pathlib import Path
 
 import httpx
@@ -20,7 +21,10 @@ if str(PRODUCT_DIR) not in sys.path:
 # El paquete app solo es importable después de agregar PRODUCT_DIR a sys.path.
 # pylint: disable=wrong-import-position
 from app.config import load_config  # noqa: E402
+from app.directory import Directory  # noqa: E402
+from app.llm import Completion, FakeModel  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.security import parse_api_keys  # noqa: E402
 
 # pylint: enable=wrong-import-position
 
@@ -58,6 +62,34 @@ FOUR_MESSAGE_HISTORY = (
     {"role": "user", "content": "tres"},
     {"role": "assistant", "content": "cuatro"},
 )
+# Reto (spec/05-reto.md): preguntas y mensajes fijos que comparten las pruebas.
+EMPLOYEE_QUESTION = "¿Quién es EMP-0004?"
+MIXED_QUESTION = "¿Quién es EMP-0004 y quién trabaja en Ventas?"
+HELP_ANSWER = "Pregúntame por un empleado (EMP-0001) o un departamento."
+SAFE_ANSWER = (
+    "No pude verificar la respuesta con el directorio. "
+    "Pregunta por un empleado (su número) o por un departamento."
+)
+CLASSIFY_PREFIX = "Clasifica la pregunta: "
+SAMPLE_EMAIL = "ana.lopez@empresa-ejemplo.com"
+
+
+def _scopes_supported():
+    """Dice si ``API_KEYS`` ya entiende la forma ``cliente:clave:scopes``.
+
+    Transición del reto: antes de que ``security`` agregue los scopes, una entrada
+    con tres partes se leía como ``cliente:clave-con-dos-puntos``. Así las pruebas
+    de las sesiones anteriores siguen en verde durante las fases de ``developer`` y
+    ``costs``, y con los scopes el cliente de prueba puede leer ``/metrics``.
+
+    :return: ``True`` si la clave de la entrada de prueba no incluye los scopes
+    :rtype: bool
+    """
+    probe = parse_api_keys("probe:probe-key-0123456789:metrics")
+    return probe.client_for("probe-key-0123456789") == "probe"
+
+
+TEST_SCOPES_SUFFIX = ":ask+metrics" if _scopes_supported() else ""
 
 
 def gateway_reply(
@@ -151,11 +183,82 @@ def read_log(stream):
     return [json.loads(line) for line in stream.getvalue().splitlines() if line]
 
 
+def find_events(stream, event, **fields):
+    """Eventos del log con ese nombre y esos valores de campo.
+
+    :param stream: Flujo en memoria donde escribió el logger
+    :type stream: io.StringIO
+    :param event: Nombre del evento (``audit``, ``agent_run``, ...)
+    :type event: str
+    :param fields: Campos que deben tener exactamente ese valor
+    :type fields: object
+    :return: Eventos que cumplen, en el orden del log
+    :rtype: list
+    """
+    return [
+        record
+        for record in read_log(stream)
+        if record["event"] == event
+        and all(record.get(name) == value for name, value in fields.items())
+    ]
+
+
+def log_text(stream):
+    """Todo el log como un solo texto, sin escapar acentos.
+
+    :param stream: Flujo en memoria donde escribió el logger
+    :type stream: io.StringIO
+    :return: Las líneas del log unidas
+    :rtype: str
+    """
+    return "\n".join(
+        json.dumps(record, ensure_ascii=False) for record in read_log(stream)
+    )
+
+
+class SpyModel:
+    """Modelo simulado de la sesión 1 que guarda cada lista de mensajes.
+
+    Es seguro entre hilos: los dos especialistas pueden llamarlo a la vez.
+    """
+
+    def __init__(self, name=SMALL_MODEL):
+        self.name = name
+        self._inner = FakeModel(name, Directory(EMPLOYEES_PATH).departments)
+        self._lock = threading.Lock()
+        self.calls = []
+
+    def complete(self, messages):
+        """Guarda los mensajes y responde como el modelo simulado."""
+        with self._lock:
+            self.calls.append([dict(message) for message in messages])
+        return self._inner.complete(messages)
+
+    def seen_text(self):
+        """Todo lo que recibió el modelo, como un solo texto."""
+        return json.dumps(self.calls, ensure_ascii=False)
+
+
+class AnswerModel:
+    """Modelo que contesta siempre el mismo texto final, sin herramientas."""
+
+    def __init__(self, answer, name=SMALL_MODEL):
+        self.name = name
+        self._reply = json.dumps({"answer": answer}, ensure_ascii=False)
+        self.calls = []
+
+    def complete(self, messages):
+        """Guarda los mensajes y devuelve la respuesta fija."""
+        self.calls.append([dict(message) for message in messages])
+        return Completion(self._reply, 5, 2, False)
+
+
 def make_env(**overrides):
     """Devuelve variables de entorno de prueba con la ruta absoluta de los datos.
 
     Desde la sesión 4 incluye ``API_KEYS`` con el cliente de prueba, para que
     ``/ask`` y ``/metrics`` respondan en las pruebas de las sesiones anteriores.
+    Con los scopes del reto, el cliente de prueba tiene ``ask+metrics``.
 
     :param overrides: Variables que reemplazan a las de omisión
     :type overrides: str
@@ -165,7 +268,7 @@ def make_env(**overrides):
     env = {
         "EMPLOYEES_PATH": str(EMPLOYEES_PATH),
         "PRICES_PATH": str(PRICES_PATH),
-        "API_KEYS": f"{TEST_CLIENT}:{TEST_API_KEY}",
+        "API_KEYS": f"{TEST_CLIENT}:{TEST_API_KEY}{TEST_SCOPES_SUFFIX}",
     }
     env.update(overrides)
     return env
@@ -212,20 +315,32 @@ def make_observed_client(log_stream):
     El cliente no relanza las excepciones del servidor, para poder ver el 500.
     Por omisión manda la clave de prueba; con ``api_key=None`` no manda ninguna.
 
-    :return: Función que recibe un modelo, una clave y un limitador opcionales, y
-        variables de entorno
+    Desde el reto acepta ``sleep`` (la espera de los reintentos) y ``tracer``;
+    solo se pasan a ``create_app()`` si la prueba los da.
+
+    :return: Función que recibe un modelo, una clave, un limitador, una espera y
+        un trazador opcionales, y variables de entorno
     :rtype: callable
     """
 
-    def _make(model=None, api_key=TEST_API_KEY, rate_limiter=None, **overrides):
+    def _make(  # pylint: disable=too-many-arguments
+        model=None,
+        api_key=TEST_API_KEY,
+        rate_limiter=None,
+        sleep=None,
+        tracer=None,
+        **overrides,
+    ):
         config = load_config(make_env(**overrides))
         dependencies = {
             "model": model,
             "clock": FixedClock(),
             "log_stream": log_stream,
         }
-        if rate_limiter is not None:
-            dependencies["rate_limiter"] = rate_limiter
+        optional = {"rate_limiter": rate_limiter, "sleep": sleep, "tracer": tracer}
+        for name, value in optional.items():
+            if value is not None:
+                dependencies[name] = value
         application = create_app(config=config, **dependencies)
         return TestClient(
             application,

@@ -95,9 +95,15 @@ def answer_contains(response, text):
     )
 )
 def log_has_events(log_stream, first, second, third, request_id):
-    """Los tres eventos de la petición quedan en el log, con el mismo id."""
+    """Los tres tipos de evento de la petición quedan en el log, con el mismo id.
+
+    Desde el reto hay varios ``audit`` (delegación y herramienta) y un
+    ``agent_run`` por agente, así que se comparan los tipos y que ``request``
+    cierre la petición.
+    """
     names = [event["event"] for event in _events_for(log_stream, request_id)]
-    assert names == [first, second, third]
+    assert set(names) == {first, second, third}
+    assert names[-1] == third
 
 
 @then(
@@ -106,10 +112,17 @@ def log_has_events(log_stream, first, second, third, request_id):
     )
 )
 def audit_records_tool(log_stream, tool, employee_id):
-    """El evento ``audit`` dice qué herramienta se llamó y con qué argumentos."""
-    audits = [e for e in read_log(log_stream) if e["event"] == "audit"]
+    """El evento ``audit`` dice qué herramienta se llamó y con qué argumentos.
+
+    Desde el reto hay otros ``audit`` (``startup``, ``delegation``); aquí solo se
+    miran los de ``tool_call``.
+    """
+    audits = [
+        e
+        for e in read_log(log_stream)
+        if e["event"] == "audit" and e["action"] == "tool_call"
+    ]
     assert len(audits) == 1
-    assert audits[0]["action"] == "tool_call"
     assert audits[0]["tool"] == tool
     assert audits[0]["args"] == {"employee_id": employee_id}
 
@@ -121,8 +134,16 @@ def audit_records_tool(log_stream, tool, employee_id):
     )
 )
 def agent_run_counts(log_stream, steps, chars):
-    """``agent_run`` lleva solo conteos de la corrida."""
-    (run,) = [e for e in read_log(log_stream) if e["event"] == "agent_run"]
+    """El resumen ``agent_run`` de la petición lleva solo conteos de la corrida.
+
+    Desde el reto hay un ``agent_run`` por agente; el resumen de la sesión 3 es
+    el de ``agent: "ask"``.
+    """
+    (run,) = [
+        e
+        for e in read_log(log_stream)
+        if e["event"] == "agent_run" and e.get("agent", "ask") == "ask"
+    ]
     assert run["question_chars"] == chars
     assert run["history_messages"] == 0
     assert run["steps"] == steps
@@ -134,14 +155,19 @@ def agent_run_counts(log_stream, steps, chars):
 
 @then('every log line has ts, service "hr-assistant", event and request_id')
 def every_line_has_common_fields(log_stream):
-    """Cada línea trae los campos comunes; la hora sale del reloj inyectado."""
+    """Cada línea trae los campos comunes; la hora sale del reloj inyectado.
+
+    El ``audit`` de ``startup`` (reto) no pertenece a ninguna petición: su
+    ``request_id`` es ``null``.
+    """
     events = read_log(log_stream)
     assert events
     for event in events:
         assert event["ts"] == "2026-11-29T12:00:00+00:00"
         assert event["service"] == "hr-assistant"
         assert event["event"]
-        assert event["request_id"]
+        if event.get("action") != "startup":
+            assert event["request_id"]
 
 
 @then(parsers.parse('no log line contains "{text}"'))

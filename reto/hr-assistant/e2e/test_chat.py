@@ -1,4 +1,4 @@
-"""Pruebas de punta a punta de la página del HR Assistant (spec/04-production.md).
+"""Pruebas de punta a punta de la página del HR Assistant (spec/04 y spec/05).
 
 Se ejecutan contra el producto vivo con el modelo simulado; la URL base la pone
 la verificación con ``--base-url`` y la clave válida llega en ``E2E_API_KEY``.
@@ -14,6 +14,12 @@ SECOND_QUESTION = "¿En qué departamento trabaja EMP-0002?"
 SPANISH_ERROR = re.compile(r"pregunta", re.IGNORECASE)
 INVALID_KEY_TEXT = "Clave inválida"
 REQUEST_ID_TEXT = re.compile(r"^request_id: \S+$")
+EMPLOYEE_AND_DEPARTMENT_QUESTION = "¿Quién es EMP-0001 y quién trabaja en Ventas?"
+EMPLOYEE_AGENT = "employee_agent"
+DEPARTMENT_AGENT = "department_agent"
+BOTH_AGENTS_IN_ORDER = re.compile(
+    re.escape(EMPLOYEE_AGENT) + r"\W+" + re.escape(DEPARTMENT_AGENT)
+)
 
 
 def _open_with_key(page: Page, api_key: str) -> None:
@@ -119,3 +125,26 @@ def test_a_wrong_api_key_shows_invalid_key_in_spanish(page: Page) -> None:
     answer = page.get_by_test_id("answer")
     expect(answer).to_contain_text(INVALID_KEY_TEXT)
     expect(answer).not_to_contain_text(wrong_key)
+
+
+def test_asking_about_an_employee_shows_the_employee_agent(page: Page) -> None:
+    """Una pregunta solo por un empleado muestra employee_agent y nadie más."""
+    _open_with_valid_key(page)
+    _send(page, FIRST_QUESTION)
+
+    agents = page.get_by_test_id("agents")
+    expect(agents).to_have_count(1)
+    expect(agents).to_contain_text(EMPLOYEE_AGENT)
+    expect(agents).not_to_contain_text(DEPARTMENT_AGENT)
+
+
+def test_asking_about_an_employee_and_a_department_shows_both_agents(
+    page: Page,
+) -> None:
+    """Con id y departamento se muestran los dos agentes, primero el de empleados."""
+    _open_with_valid_key(page)
+    _send(page, EMPLOYEE_AND_DEPARTMENT_QUESTION)
+
+    agents = page.get_by_test_id("agents")
+    expect(agents).to_have_count(1)
+    expect(agents).to_have_text(BOTH_AGENTS_IN_ORDER)

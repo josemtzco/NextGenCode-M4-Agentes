@@ -24,7 +24,8 @@ TARGET = ROOT / "hr-assistant"
 # Carpetas y archivos que no se copian: repositorio, entornos, cachés y reportes
 SKIP_DIRS = {".git", ".venv", "__pycache__", ".pytest_cache", "htmlcov",
              "test-results", "playwright-report", "node_modules"}
-SKIP_FILES = {".env", ".coverage"}
+# load-report.json es la salida de load_test.py contra Render: va a evidencia/
+SKIP_FILES = {".env", ".coverage", "load-report.json"}
 
 # Formas típicas de un secreto con valor. Las variables vacías de .env.example
 # y las referencias ${{ ... }} del CI no coinciden.

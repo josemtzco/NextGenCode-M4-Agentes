@@ -7,12 +7,16 @@ from app.config import ConfigError, load_config
 from app.security import RateLimiter, parse_api_keys
 
 
-def test_api_keys_are_trimmed_and_split_only_on_the_first_colon():
-    """Varios clientes, espacios a los lados y una clave que contiene ``:``."""
-    keys = parse_api_keys(" alpha : alpha-key-01 , beta:beta:key:02 ")
+def test_api_keys_are_trimmed_and_split_by_client():
+    """Varios clientes y espacios a los lados.
+
+    Desde el reto la clave ya no puede llevar ``:`` (la tercera parte son los
+    scopes), así que esta prueba ya no usa una clave con dos puntos.
+    """
+    keys = parse_api_keys(" alpha : alpha-key-01 , beta:beta-key-02 ")
 
     assert keys.client_for("alpha-key-01") == "alpha"
-    assert keys.client_for("beta:key:02") == "beta"
+    assert keys.client_for("beta-key-02") == "beta"
 
 
 @pytest.mark.parametrize(

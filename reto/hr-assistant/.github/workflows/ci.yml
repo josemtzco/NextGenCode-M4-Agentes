@@ -1,5 +1,7 @@
-# Pipeline de CI del HR Assistant (spec/04-production.md, punto 6; ADR 0012).
-# Cuatro trabajos encadenados: si uno falla, los siguientes no corren y Render no publica.
+# Pipeline de CI del HR Assistant (spec/04-production.md, punto 6; ADR 0012;
+# spec/05-reto.md, punto 5.3).
+# Primero corren en paralelo secrets y pip-audit; después la cadena style, unit, e2e
+# y docker. Si un trabajo falla, los siguientes no corren y Render no publica.
 name: CI
 
 on:
@@ -14,8 +16,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Busca secretos en todo el historial de git, no solo en el último commit
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # En un pull request, gitleaks lee la lista de sus commits
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          # Token que GitHub crea para cada corrida; no es un secreto del repositorio
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Sin comentarios en el pull request: el trabajo solo tiene permiso de lectura
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
+  # Busca vulnerabilidades conocidas en las dependencias
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar pip-audit
+        run: pip install pip-audit
+      - name: Auditar requirements.txt
+        run: pip-audit -r requirements.txt
+
   style:
     name: style
+    needs: [secrets, pip-audit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

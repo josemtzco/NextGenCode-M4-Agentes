@@ -27,8 +27,18 @@ scenarios("features/costs.feature")
 
 
 def _gateway_client(make_observed_client, handler, **overrides):
-    """Aplicación con proveedor ``gateway`` cuyo HTTP contesta ``handler``."""
-    env = {**GATEWAY_ENV, **overrides}
+    """Aplicación con proveedor ``gateway`` cuyo HTTP contesta ``handler``.
+
+    Estos escenarios son de la sesión 3: usan el agente único
+    (``MULTI_AGENT=false``) y ``MODEL_RETRIES=0``, para que un gateway caído no
+    espere entre reintentos.
+    """
+    env = {
+        **GATEWAY_ENV,
+        "MULTI_AGENT": "false",
+        "MODEL_RETRIES": "0",
+        **overrides,
+    }
     config = load_config(make_env(**env))
     model = GatewayModel(SMALL_MODEL, config, mock_http_client(handler))
     return make_observed_client(model=model, **env)
@@ -161,9 +171,17 @@ def cached_calls_are(response, count):
 
 @then("the agent_run event reports the model, the route and the cost")
 def agent_run_reports_cost(response, log_stream):
-    """El evento ``agent_run`` lleva los mismos datos de costo que la respuesta."""
+    """El resumen ``agent_run`` lleva los mismos datos de costo que la respuesta.
+
+    Desde el reto hay un ``agent_run`` por agente; el resumen es el de
+    ``agent: "ask"``.
+    """
     body = response.json()
-    (run,) = [e for e in read_log(log_stream) if e["event"] == "agent_run"]
+    (run,) = [
+        e
+        for e in read_log(log_stream)
+        if e["event"] == "agent_run" and e.get("agent", "ask") == "ask"
+    ]
     assert run["model"] == body["model"]
     assert run["route"] == body["route"]
     assert run["cached_calls"] == body["cached_calls"]

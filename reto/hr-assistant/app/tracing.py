@@ -4,10 +4,27 @@
 cual, salvo que ``LANGSMITH_TRACING`` sea ``true`` y exista ``LANGSMITH_API_KEY``.
 Solo entonces se importa ``langsmith``; la clave la lee su cliente del entorno y
 este módulo nunca la toca.
+
+Cada ``POST /ask`` es un árbol (spec/05-reto.md, punto 4.1)::
+
+    ask
+      supervisor
+        employee_agent / department_agent (hermanos si corren en paralelo)
+          llm, get_employee / search_by_department
+      reviewer
+
+``context(request_id, client)`` pone ``request_id`` y ``client`` en los
+metadatos de todos los nodos de la petición; ``wrap(..., metadata=...)`` agrega
+los propios del nodo, como ``agent``. ``annotate(...)`` suma metadatos al nodo
+que está corriendo (por ejemplo, ``cost_usd`` al terminar un agente). Nunca se
+manda una clave, y el texto de preguntas y respuestas solo viaja si
+``HIDE_INPUTS``/``HIDE_OUTPUTS`` valen ``false``.
 """
 
 import importlib
 from contextlib import nullcontext
+
+LLM_NODE = "llm"
 
 
 class NullTracer:
@@ -15,19 +32,21 @@ class NullTracer:
 
     active = False
 
-    def wrap(self, function, name, run_type):
+    def wrap(self, function, name, run_type, metadata=None):
         """Devuelve la función sin cambios.
 
         :param function: Función a trazar
         :type function: callable
-        :param name: Nombre de la traza
+        :param name: Nombre del nodo
         :type name: str
-        :param run_type: Tipo de traza (``chain``, ``llm`` o ``tool``)
+        :param run_type: Tipo de nodo (``chain``, ``llm`` o ``tool``)
         :type run_type: str
+        :param metadata: Metadatos propios del nodo (por ejemplo ``agent``)
+        :type metadata: dict or None
         :return: La misma función
         :rtype: callable
         """
-        del name, run_type
+        del name, run_type, metadata
         return function
 
     def context(self, request_id, client):
@@ -42,6 +61,14 @@ class NullTracer:
         """
         del request_id, client
         return nullcontext()
+
+    def annotate(self, **metadata):
+        """No hace nada.
+
+        :param metadata: Metadatos que se agregarían al nodo actual
+        :type metadata: object
+        """
+        del metadata
 
 
 class LangSmithTracer:
@@ -63,20 +90,25 @@ class LangSmithTracer:
             hide_inputs=hide_inputs, hide_outputs=hide_outputs
         )
 
-    def wrap(self, function, name, run_type):
-        """Envuelve la función con ``traceable``.
+    def wrap(self, function, name, run_type, metadata=None):
+        """Envuelve la función con ``traceable`` y los metadatos del nodo.
 
         :param function: Función a trazar
         :type function: callable
-        :param name: Nombre de la traza
+        :param name: Nombre del nodo
         :type name: str
-        :param run_type: Tipo de traza (``chain``, ``llm`` o ``tool``)
+        :param run_type: Tipo de nodo (``chain``, ``llm`` o ``tool``)
         :type run_type: str
+        :param metadata: Metadatos propios del nodo (por ejemplo ``agent``)
+        :type metadata: dict or None
         :return: Función trazada
         :rtype: callable
         """
         decorator = self._langsmith.traceable(
-            name=name, run_type=run_type, client=self._client
+            name=name,
+            run_type=run_type,
+            client=self._client,
+            metadata=dict(metadata or {}),
         )
         return decorator(function)
 
@@ -96,18 +128,36 @@ class LangSmithTracer:
             metadata={"request_id": request_id, "client": client}, enabled=True
         )
 
+    def annotate(self, **metadata):
+        """Agrega metadatos al nodo que está corriendo, si hay uno.
+
+        Sirve para lo que se sabe al final, como ``cost_usd``. Solo recibe
+        números y nombres, nunca texto de la petición.
+
+        :param metadata: Metadatos que se agregan al nodo actual
+        :type metadata: object
+        """
+        current = getattr(self._langsmith, "get_current_run_tree", None)
+        run = current() if callable(current) else None
+        if run is not None and hasattr(run, "add_metadata"):
+            run.add_metadata(metadata)
+
 
 class TracedModel:
-    """Modelo cuyo ``complete`` queda trazado como llamada al modelo.
+    """Modelo cuyo ``complete`` queda trazado como el nodo ``llm`` de un agente.
 
     :param model: Modelo con ``complete(messages)``
     :type model: app.llm.LanguageModel
     :param tracer: Trazador a usar
     :type tracer: NullTracer or LangSmithTracer
+    :param agent: Agente que usa el modelo (va en los metadatos del nodo)
+    :type agent: str or None
     """
 
-    def __init__(self, model, tracer):
-        self.complete = tracer.wrap(model.complete, "complete", "llm")
+    def __init__(self, model, tracer, agent=None):
+        self.complete = tracer.wrap(
+            model.complete, LLM_NODE, "llm", metadata={"agent": agent}
+        )
 
 
 def build_tracer(config, importer=importlib.import_module):

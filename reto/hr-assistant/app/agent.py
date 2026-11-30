@@ -1,4 +1,9 @@
-"""Agente único con bucle con tope y dos herramientas de solo lectura."""
+"""Agente con bucle con tope y herramientas de solo lectura.
+
+Cada agente recibe la lista de herramientas que puede usar (``tools=``) y un
+nombre (``name=``). Por omisión tiene las dos herramientas y se llama ``agent``:
+es el agente único de la sesión 4.
+"""
 
 import json
 from dataclasses import dataclass, field
@@ -7,6 +12,10 @@ TOOL_RESULT_PREFIX = "Resultado de la herramienta: "
 STEP_LIMIT_ANSWER = (
     "No pude completar la respuesta. Intenta con una pregunta más concreta."
 )
+TOOL_GET_EMPLOYEE = "get_employee"
+TOOL_SEARCH_BY_DEPARTMENT = "search_by_department"
+ALL_TOOLS = (TOOL_GET_EMPLOYEE, TOOL_SEARCH_BY_DEPARTMENT)
+DEFAULT_AGENT_NAME = "agent"
 
 
 # Un campo por dato que reportan /ask y el log: agruparlos no aclara nada.
@@ -32,6 +41,14 @@ class AgentResult:  # pylint: disable=too-many-instance-attributes
     :type billable_input_tokens: int
     :param billable_output_tokens: Tokens de salida de llamadas no cacheadas
     :type billable_output_tokens: int
+    :param tool_outputs: Salida de cada herramienta ejecutada, en orden; el
+        revisor la usa para comprobar los ids citados
+    :type tool_outputs: list
+    :param billable_by_model: Tokens cobrables por modelo que respondió,
+        ``{modelo: [entrada, salida]}``; la llave ``None`` es un modelo sin nombre
+    :type billable_by_model: dict
+    :param model: Último modelo que respondió; ``None`` si no hubo llamadas
+    :type model: str or None
     """
 
     answer: str = STEP_LIMIT_ANSWER
@@ -43,9 +60,15 @@ class AgentResult:  # pylint: disable=too-many-instance-attributes
     cached_calls: int = 0
     billable_input_tokens: int = 0
     billable_output_tokens: int = 0
+    tool_outputs: list = field(default_factory=list)
+    billable_by_model: dict = field(default_factory=dict)
+    model: str | None = None
 
     def add_completion(self, completion):
         """Suma una llamada al modelo: un paso, sus tokens y si fue cacheada.
+
+        Los tokens cobrables se guardan también por el modelo que respondió,
+        para cobrar con su precio aunque haya habido un respaldo.
 
         :param completion: Resultado de ``complete(messages)``
         :type completion: app.llm.Completion
@@ -53,11 +76,54 @@ class AgentResult:  # pylint: disable=too-many-instance-attributes
         self.steps += 1
         self.input_tokens += completion.input_tokens
         self.output_tokens += completion.output_tokens
+        model = getattr(completion, "model", None)
+        if model is not None:
+            self.model = model
         if completion.cached:
             self.cached_calls += 1
-        else:
-            self.billable_input_tokens += completion.input_tokens
-            self.billable_output_tokens += completion.output_tokens
+            return
+        self.billable_input_tokens += completion.input_tokens
+        self.billable_output_tokens += completion.output_tokens
+        tokens = self.billable_by_model.setdefault(model, [0, 0])
+        tokens[0] += completion.input_tokens
+        tokens[1] += completion.output_tokens
+
+    def merge(self, other):
+        """Suma a este resultado los pasos, herramientas y tokens de otro.
+
+        La respuesta no se toca: quien combina decide cómo unirlas.
+
+        :param other: Resultado de otro agente
+        :type other: AgentResult
+        """
+        self.steps += other.steps
+        self.tools_used.extend(other.tools_used)
+        self.input_tokens += other.input_tokens
+        self.output_tokens += other.output_tokens
+        self.stopped = self.stopped or other.stopped
+        self.cached_calls += other.cached_calls
+        self.billable_input_tokens += other.billable_input_tokens
+        self.billable_output_tokens += other.billable_output_tokens
+        self.tool_outputs.extend(other.tool_outputs)
+        for model, (input_tokens, output_tokens) in other.billable_by_model.items():
+            tokens = self.billable_by_model.setdefault(model, [0, 0])
+            tokens[0] += input_tokens
+            tokens[1] += output_tokens
+
+    def cost_usd(self, prices, default_model):
+        """Calcula el costo sumando cada modelo con su propio precio.
+
+        :param prices: Tabla de precios
+        :type prices: app.costs.PriceTable
+        :param default_model: Modelo con el que se cobra una llamada sin nombre
+        :type default_model: str
+        :return: Costo en USD
+        :rtype: float
+        """
+        return sum(
+            prices.cost_usd(model or default_model, input_tokens, output_tokens)
+            for model, (input_tokens, output_tokens) in self.billable_by_model.items()
+        )
 
 
 class ToolError(Exception):
@@ -91,22 +157,50 @@ class Agent:
     :type directory: app.directory.Directory
     :param max_steps: Tope de vueltas del bucle
     :type max_steps: int
-    :param tracer: Trazador opcional que envuelve cada herramienta
+    :param tracer: Trazador opcional que envuelve cada herramienta como nodo
+        hijo del agente, con ``agent`` en sus metadatos
     :type tracer: app.tracing.NullTracer or None
+    :param tools: Nombres de las herramientas que puede usar; por omisión las
+        dos. Una herramienta fuera de la lista se trata como desconocida
+    :type tools: collections.abc.Iterable or None
+    :param name: Nombre del agente en la API, el log y la traza
+    :type name: str
+    :raises ValueError: Si ``tools`` nombra una herramienta que no existe
     """
 
-    def __init__(self, model, directory, max_steps, tracer=None):
+    # Cada argumento es una dependencia o un valor de configuración distinto.
+    def __init__(  # pylint: disable=too-many-arguments
+        self,
+        model,
+        directory,
+        max_steps,
+        tracer=None,
+        *,
+        tools=None,
+        name=DEFAULT_AGENT_NAME,
+    ):
+        self.name = name
         self._model = model
         self._directory = directory
         self._max_steps = max_steps
-        tools = {
-            "get_employee": ("employee_id", self._get_employee),
-            "search_by_department": ("department", self._search_by_department),
+        available = {
+            TOOL_GET_EMPLOYEE: ("employee_id", self._get_employee),
+            TOOL_SEARCH_BY_DEPARTMENT: ("department", self._search_by_department),
         }
+        allowed = ALL_TOOLS if tools is None else tuple(tools)
+        unknown = [tool for tool in allowed if tool not in available]
+        if unknown:
+            raise ValueError(f"herramientas que no existen: {', '.join(unknown)}")
+        tools = {tool: available[tool] for tool in allowed}
         if tracer is not None:
+            # Cada herramienta es un nodo hijo del agente, con su nombre.
+            metadata = {"agent": self.name}
             tools = {
-                name: (arg_name, tracer.wrap(function, name, "tool"))
-                for name, (arg_name, function) in tools.items()
+                tool: (
+                    arg_name,
+                    tracer.wrap(function, tool, "tool", metadata=metadata),
+                )
+                for tool, (arg_name, function) in tools.items()
             }
         self._tools = tools
 
@@ -133,9 +227,7 @@ class Agent:
             )
             result.add_completion(completion)
             text = completion.text
-            answer, tool_output = self._handle_reply(
-                text, result.tools_used, on_tool_call
-            )
+            answer, tool_output = self._handle_reply(text, result, on_tool_call)
             if answer is not None:
                 result.answer = answer
                 return result
@@ -147,13 +239,14 @@ class Agent:
         result.stopped = True
         return result
 
-    def _handle_reply(self, text, tools_used, on_tool_call=None):
+    def _handle_reply(self, text, result, on_tool_call=None):
         """Interpreta la respuesta del modelo.
 
         :param text: Texto devuelto por el modelo
         :type text: str
-        :param tools_used: Lista donde se registran las herramientas ejecutadas
-        :type tools_used: list
+        :param result: Resultado donde se registran las herramientas ejecutadas
+            y su salida
+        :type result: AgentResult
         :param on_tool_call: Función que recibe ``(tool, args)`` si la
             herramienta se ejecutó
         :type on_tool_call: callable or None
@@ -173,7 +266,8 @@ class Agent:
             output = self._run_tool(reply.get("tool"), reply.get("args"))
         except ToolError as error:
             return None, f"error: {error}"
-        tools_used.append(reply["tool"])
+        result.tools_used.append(reply["tool"])
+        result.tool_outputs.append(output)
         if on_tool_call is not None:
             on_tool_call(reply["tool"], dict(reply["args"]))
         return None, output

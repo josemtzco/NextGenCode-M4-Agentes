@@ -14,6 +14,8 @@ from pathlib import Path
 from app.compliance import enforce_compliance
 from app.costs import PriceTable
 from app.errors import ConfigError
+from app.guardrails import INJECTION_MODE_AUDIT, INJECTION_MODES
+from app.pii import PII_MODE_REDACT, PII_MODES
 from app.security import parse_api_keys
 
 SUPPORTED_PROVIDERS = ("fake", "gateway")
@@ -40,6 +42,14 @@ DEFAULT_PRICES_PATH = "data/model_prices.json"
 DEFAULT_ENVIRONMENT = "development"
 SUPPORTED_ENVIRONMENTS = ("development", "production")
 DEFAULT_RATE_LIMIT_PER_MINUTE = "30"
+DEFAULT_MULTI_AGENT = "true"
+DEFAULT_MODEL_RETRIES = "2"
+MAX_MODEL_RETRIES = 5
+DEFAULT_RETRY_BACKOFF_MS = "200"
+DEFAULT_MAX_ANSWER_CHARS = "1500"
+DEFAULT_FAKE_LATENCY_MS = "0"
+DEFAULT_ANSWER_CACHE_TTL_SECONDS = "0"
+DEFAULT_ANSWER_CACHE_SIZE = "256"
 CLOUDFLARE_VARIABLES = ("CF_ACCOUNT_ID", "CF_GATEWAY_ID", "CF_API_TOKEN")
 BOOLEAN_VALUES = {"true": True, "false": False}
 
@@ -111,6 +121,28 @@ class Config:  # pylint: disable=too-many-instance-attributes
     :type api_keys: dict
     :param rate_limit_per_minute: Peticiones por cliente por minuto
     :type rate_limit_per_minute: int
+    :param multi_agent: Supervisor y especialistas; con ``False``, el agente
+        único de la sesión 4
+    :type multi_agent: bool
+    :param model_retries: Reintentos por modelo antes del respaldo (0 a 5)
+    :type model_retries: int
+    :param retry_backoff_ms: Espera base de los reintentos en milisegundos
+    :type retry_backoff_ms: int
+    :param max_answer_chars: Tope de largo de la respuesta (revisor)
+    :type max_answer_chars: int
+    :param fake_latency_ms: Latencia de cada llamada del modelo simulado
+    :type fake_latency_ms: int
+    :param answer_cache_ttl_seconds: TTL de la caché de respuestas (0: apagada)
+    :type answer_cache_ttl_seconds: int
+    :param answer_cache_size: Respuestas que guarda la caché
+    :type answer_cache_size: int
+    :param api_scopes: Scopes de cada cliente (``ask``, ``metrics``), con el
+        nombre como llave; un cliente que no aparece vale ``ask``
+    :type api_scopes: dict
+    :param pii_mode: ``redact`` (reemplaza y sigue) o ``block`` (422)
+    :type pii_mode: str
+    :param injection_mode: ``audit`` (solo audita) o ``block`` (422)
+    :type injection_mode: str
     """
 
     model_provider: str
@@ -141,6 +173,16 @@ class Config:  # pylint: disable=too-many-instance-attributes
     environment: str = DEFAULT_ENVIRONMENT
     api_keys: dict = field(default_factory=dict, repr=False)
     rate_limit_per_minute: int = int(DEFAULT_RATE_LIMIT_PER_MINUTE)
+    multi_agent: bool = True
+    model_retries: int = int(DEFAULT_MODEL_RETRIES)
+    retry_backoff_ms: int = int(DEFAULT_RETRY_BACKOFF_MS)
+    max_answer_chars: int = int(DEFAULT_MAX_ANSWER_CHARS)
+    fake_latency_ms: int = int(DEFAULT_FAKE_LATENCY_MS)
+    answer_cache_ttl_seconds: int = int(DEFAULT_ANSWER_CACHE_TTL_SECONDS)
+    answer_cache_size: int = int(DEFAULT_ANSWER_CACHE_SIZE)
+    api_scopes: dict = field(default_factory=dict)
+    pii_mode: str = PII_MODE_REDACT
+    injection_mode: str = INJECTION_MODE_AUDIT
 
 
 def _integer(env, name, default, minimum):
@@ -404,11 +446,99 @@ def _access_settings(env):
             f"ENVIRONMENT no soportado: {environment!r}; "
             f"valores permitidos: {', '.join(SUPPORTED_ENVIRONMENTS)}"
         )
+    api_keys = parse_api_keys(str(env.get("API_KEYS", "")))
     return {
         "environment": environment,
-        "api_keys": parse_api_keys(str(env.get("API_KEYS", ""))).keys_by_client,
+        "api_keys": api_keys.keys_by_client,
+        "api_scopes": api_keys.scopes_by_client,
         "rate_limit_per_minute": _positive_int(
             env, "RATE_LIMIT_PER_MINUTE", DEFAULT_RATE_LIMIT_PER_MINUTE
+        ),
+    }
+
+
+def _choice(env, name, choices):
+    """Lee una variable que solo admite unos valores; el primero es el de omisión.
+
+    :param env: Variables de entorno
+    :type env: Mapping
+    :param name: Nombre de la variable
+    :type name: str
+    :param choices: Valores permitidos; el primero es el de omisión
+    :type choices: tuple
+    :return: El valor validado, en minúsculas
+    :rtype: str
+    :raises ConfigError: Si el valor no es uno de los permitidos
+    """
+    raw = env.get(name, choices[0])
+    value = str(raw).strip().lower()
+    if value not in choices:
+        raise ConfigError(
+            f"{name} debe ser {' o '.join(choices)}; se recibió {raw!r}"
+        )
+    return value
+
+
+def _guardrail_settings(env):
+    """Lee los modos de los guardrails de datos personales e inyección.
+
+    :param env: Variables de entorno
+    :type env: Mapping
+    :return: Argumentos de ``Config`` para los guardrails
+    :rtype: dict
+    :raises ConfigError: Si ``PII_MODE`` o ``INJECTION_MODE`` no son válidos
+    """
+    return {
+        "pii_mode": _choice(env, "PII_MODE", PII_MODES),
+        "injection_mode": _choice(env, "INJECTION_MODE", INJECTION_MODES),
+    }
+
+
+def _agent_settings(env):
+    """Lee y valida las variables del sistema multi-agente y su resiliencia.
+
+    :param env: Variables de entorno
+    :type env: Mapping
+    :return: Argumentos de ``Config`` para los agentes
+    :rtype: dict
+    :raises ConfigError: Si algún valor es inválido
+    """
+    retries = _non_negative_int(env, "MODEL_RETRIES", DEFAULT_MODEL_RETRIES)
+    if retries > MAX_MODEL_RETRIES:
+        raise ConfigError(
+            f"MODEL_RETRIES debe ser un entero de 0 a {MAX_MODEL_RETRIES}; "
+            f"se recibió {env.get('MODEL_RETRIES')!r}"
+        )
+    return {
+        "multi_agent": _boolean(env, "MULTI_AGENT", DEFAULT_MULTI_AGENT),
+        "model_retries": retries,
+        "retry_backoff_ms": _non_negative_int(
+            env, "RETRY_BACKOFF_MS", DEFAULT_RETRY_BACKOFF_MS
+        ),
+        "max_answer_chars": _positive_int(
+            env, "MAX_ANSWER_CHARS", DEFAULT_MAX_ANSWER_CHARS
+        ),
+        "fake_latency_ms": _non_negative_int(
+            env, "FAKE_LATENCY_MS", DEFAULT_FAKE_LATENCY_MS
+        ),
+    }
+
+
+def _answer_cache_settings(env):
+    """Lee y valida las variables de la caché de respuestas.
+
+    :param env: Variables de entorno
+    :type env: Mapping
+    :return: Argumentos de ``Config`` para la caché de respuestas
+    :rtype: dict
+    :raises ConfigError: Si el TTL es negativo o el tamaño no es mayor que cero
+    """
+    return {
+        "answer_cache_ttl_seconds": _non_negative_int(
+            env, "ANSWER_CACHE_TTL_SECONDS", DEFAULT_ANSWER_CACHE_TTL_SECONDS
+        ),
+        "answer_cache_size": _positive_int(
+            env, "ANSWER_CACHE_SIZE", DEFAULT_ANSWER_CACHE_SIZE
         ),
     }
 
@@ -455,6 +585,9 @@ def load_config(env=None):
         **_cloudflare_settings(source, provider),
         **_cost_settings(source),
         **_access_settings(source),
+        **_agent_settings(source),
+        **_answer_cache_settings(source),
+        **_guardrail_settings(source),
     )
     enforce_compliance(config)
     return config

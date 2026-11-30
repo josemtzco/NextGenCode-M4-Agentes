@@ -116,3 +116,17 @@
   deben pasar por el chat); rechazar la fase 3 por alcance (el producto y las compuertas no cambian).
 - **Por qué:** el estado desplegado es el que pide la fase, y el desorden quedó declarado en la verificación de la
   fase 3 y en el log de la fase 4.
+
+## 2026-11-30 · Reto M4 (fase 5): de dónde sale la parte real del reporte de costos
+
+- **Decisión:** la «corrida real con el gateway» de `evidencia/cost-report.md` sale de `GET /metrics` en Render,
+  leído con la clave `monitor` después de 6 preguntas reales (5 simultáneas y 1 repetida). La persona corre los
+  comandos en su terminal y deja la salida en `output/metrics-prod.json`. Además, `snapshot.py` deja fuera
+  `load-report.json`, que se copia a `evidencia/load-report-render.json`.
+- **Alternativas:**
+  - Agregar a `evaluate` un modo con el modelo real: cambia la fábrica fuera de alcance, gasta tokens y necesita
+    las claves locales.
+  - Dejar solo la corrida simulada y marcar la real como pendiente.
+  - Dejar que `load-report.json` entre en la copia del producto.
+- **Por qué:** usa el producto tal como está desplegado, mide el costo por agente con el modelo real y no expone
+  claves. Además, el diff de `hr-assistant/` queda solo con código del reto.

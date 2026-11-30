@@ -1,0 +1,20 @@
+{
+  "url": "https://hr-assistant-is2j.onrender.com",
+  "requests": 50,
+  "concurrency": 5,
+  "status_counts": {
+    "200": 28,
+    "429": 22
+  },
+  "ok": 28,
+  "rate_limited": 22,
+  "server_errors": 0,
+  "transport_errors": 0,
+  "latency_ms": {
+    "p50": 98.8,
+    "p95": 1777.9,
+    "max": 3139.8
+  },
+  "duration_s": 3.226,
+  "rps": 15.5
+}

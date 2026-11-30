@@ -1,0 +1,39 @@
+# Entorno local del HR Assistant con Docker Compose (spec/05-reto.md, punto 5.1).
+# Uso, desde product/: API_KEYS=local:<clave> docker compose up --build
+# Ningún secreto se escribe aquí: las claves salen del entorno de la persona o de
+# su .env local (que Compose lee para sustituir las variables y que git ignora).
+services:
+  hr-assistant:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: hr-assistant:local
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: "8000"
+      # Modelo simulado y entorno de desarrollo si la persona no define otros
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-fake}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      # Clientes y claves (secreto): se toman del entorno. Sin valor, /ask responde 401
+      API_KEYS: ${API_KEYS:-}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-30}
+      FAKE_LATENCY_MS: ${FAKE_LATENCY_MS:-0}
+      # Solo si MODEL_PROVIDER=gateway: sin valor aquí, se pasan tal cual desde el
+      # entorno y, si no están definidas, no llegan al contenedor
+      CF_ACCOUNT_ID:
+      CF_GATEWAY_ID:
+      CF_API_TOKEN:
+      CF_AIG_TOKEN:
+    healthcheck:
+      # La imagen slim no trae curl: se usa Python, que ya está en la imagen
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped

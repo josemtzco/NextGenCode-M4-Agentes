@@ -77,3 +77,11 @@ def test_a_real_looking_api_key_entry_is_a_secret(tmp_path):
     (product / "notes.md").write_text("API_KEYS=web:Zq81kLmP0aXy77\n", encoding="utf-8")
     found = snapshot.secret_findings(product, snapshot.files_to_copy(product))
     assert found == ["notes.md:1"]
+
+
+def test_the_load_report_stays_out_of_the_copy(tmp_path):
+    product = make_product(tmp_path)
+    (product / "load-report.json").write_text("{}", encoding="utf-8")
+    target = tmp_path / "hr-assistant"
+    assert snapshot.snapshot(product, target) == 0
+    assert not (target / "load-report.json").exists()

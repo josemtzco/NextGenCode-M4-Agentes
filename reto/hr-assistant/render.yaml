@@ -20,6 +20,19 @@ services:
         value: "true"
       - key: HIDE_OUTPUTS
         value: "true"
+      # Valores de producción del reto (spec/05-reto.md, punto 5.4); no son secretos
+      - key: MULTI_AGENT
+        value: "true"
+      - key: PII_MODE
+        value: redact
+      - key: INJECTION_MODE
+        value: block
+      - key: ANSWER_CACHE_TTL_SECONDS
+        value: "300"
+      - key: ANSWER_CACHE_SIZE
+        value: "256"
+      - key: MODEL_RETRIES
+        value: "2"
       # Secretos: Render pide su valor al crear el Blueprint
       - key: API_KEYS
         sync: false
@@ -27,5 +40,10 @@ services:
         sync: false
       - key: CF_API_TOKEN
         sync: false
-      # LANGSMITH_API_KEY y CF_AIG_TOKEN son opcionales: si se usan, se agregan
-      # a mano en Render > Environment
+      # Lo que la persona agrega a mano en Render > Environment (nunca en este archivo):
+      # - En API_KEYS, una entrada para el monitor con solo el scope de métricas:
+      #   monitor:<clave>:metrics (16 caracteres o más en la clave).
+      # - LANGSMITH_API_KEY (secreto) y LANGSMITH_TRACING=true, si se encienden las
+      #   trazas. HIDE_INPUTS y HIDE_OUTPUTS ya valen true, como exige compliance.
+      # - CF_AIG_TOKEN (secreto) si el gateway es autenticado, y CF_GATEWAY_ID si el
+      #   gateway no se llama default.

@@ -219,3 +219,75 @@ def test_invalid_environment_or_rate_limit_stops_startup(name, value):
         load_config(make_env(**{name: value}))
 
     assert name in str(error.value)
+
+
+def test_challenge_settings_default_to_the_specification():
+    """Por omisión, las variables del reto valen lo que dice ``spec/05-reto.md``."""
+    config = load_config(make_env())
+
+    assert config.multi_agent is True
+    assert config.model_retries == 2
+    assert config.retry_backoff_ms == 200
+    assert config.max_answer_chars == 1500
+    assert config.fake_latency_ms == 0
+    assert config.answer_cache_ttl_seconds == 0
+    assert config.answer_cache_size == 256
+    assert config.pii_mode == "redact"
+    assert config.injection_mode == "audit"
+
+
+def test_challenge_settings_accept_their_other_valid_values():
+    """Los extremos válidos arrancan: agente único, 0 y 5 reintentos, modos block."""
+    config = load_config(
+        make_env(
+            MULTI_AGENT="false",
+            MODEL_RETRIES="5",
+            RETRY_BACKOFF_MS="0",
+            PII_MODE="block",
+            INJECTION_MODE="block",
+        )
+    )
+
+    assert config.multi_agent is False
+    assert config.model_retries == 5
+    assert config.retry_backoff_ms == 0
+    assert config.pii_mode == "block"
+    assert config.injection_mode == "block"
+    assert load_config(make_env(MODEL_RETRIES="0")).model_retries == 0
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("MULTI_AGENT", "yes"),
+        ("MODEL_RETRIES", "6"),
+        ("MODEL_RETRIES", "-1"),
+        ("MODEL_RETRIES", "many"),
+        ("RETRY_BACKOFF_MS", "-1"),
+        ("MAX_ANSWER_CHARS", "0"),
+        ("FAKE_LATENCY_MS", "-5"),
+        ("ANSWER_CACHE_TTL_SECONDS", "-1"),
+        ("ANSWER_CACHE_SIZE", "0"),
+        ("PII_MODE", "mask"),
+        ("INJECTION_MODE", "ignore"),
+    ],
+    ids=[
+        "multi_agent_not_boolean",
+        "retries_above_five",
+        "negative_retries",
+        "text_retries",
+        "negative_backoff",
+        "zero_answer_chars",
+        "negative_fake_latency",
+        "negative_answer_cache_ttl",
+        "zero_answer_cache_size",
+        "unknown_pii_mode",
+        "unknown_injection_mode",
+    ],
+)
+def test_invalid_challenge_setting_stops_startup(name, value):
+    """Un valor inválido de una variable del reto impide arrancar y la nombra."""
+    with pytest.raises(ConfigError) as error:
+        load_config(make_env(**{name: value}))
+
+    assert name in str(error.value)

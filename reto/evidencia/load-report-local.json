@@ -1,0 +1,40 @@
+{
+  "normal": {
+    "requests": 100,
+    "status_counts": {
+      "200": 100
+    },
+    "ok": 100,
+    "rate_limited": 0,
+    "server_errors": 0,
+    "transport_errors": 0,
+    "latency_ms": {
+      "p50": 46.8,
+      "p95": 76.8,
+      "max": 85.5
+    },
+    "duration_s": 0.553,
+    "rps": 180.7
+  },
+  "abuse": {
+    "requests": 40,
+    "status_counts": {
+      "200": 20,
+      "429": 20
+    },
+    "ok": 20,
+    "rate_limited": 20,
+    "server_errors": 0,
+    "transport_errors": 0,
+    "latency_ms": {
+      "p50": 9.9,
+      "p95": 45.5,
+      "max": 47.5
+    },
+    "duration_s": 0.09,
+    "rps": 444.0
+  },
+  "slo_p95_ms": 2000,
+  "problems": [],
+  "passed": true
+}
