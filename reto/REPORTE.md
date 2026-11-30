@@ -1,7 +1,6 @@
 # Reporte final · Reto M4: sistema multi-agente en producción
 
-Cada cifra de este reporte sale de un archivo de [`evidencia/`](evidencia/), citado junto a ella. Lo que todavía
-depende de la persona está marcado con **PENDIENTE**.
+Cada cifra de este reporte sale de un archivo de [`evidencia/`](evidencia/), citado junto a ella.
 
 ## 1. Datos de la entrega
 
@@ -16,7 +15,7 @@ depende de la persona está marcado con **PENDIENTE**.
 | Producción | <https://hr-assistant-is2j.onrender.com> (Render, plan free) |
 | Especificación | [`spec/05-reto.md`](spec/05-reto.md) |
 | Guía y tabla requisito → código → evidencia | [`README.md`](README.md) |
-| Video (5 min o menos) | **PENDIENTE**: lo graba la persona con el guion de [`evidencia/guion-video.md`](evidencia/guion-video.md) |
+| Video (5 min o menos) | <https://1drv.ms/v/c/fde642590cab8199/IQAPiWsIMcxQSpS8vSMgzfGlAQRW8WyCs-rW5RYlPSXzfc0?e=n4RCtB> (OneDrive). Guion: [`evidencia/guion-video.md`](evidencia/guion-video.md) |
 | PDF de este reporte | [`evidencia/reporte-reto-m4.pdf`](evidencia/reporte-reto-m4.pdf) |
 
 ## 2. Resumen
@@ -278,7 +277,7 @@ con evidencia de observabilidad, optimización de costos y seguridad empresarial
 | Despliegue y operación (spec 5) | `docker-compose.yml`, `scripts/load_test.py`, `ci.yml`, `render.yaml` | `load-test.md`, `github-actions-ci.png` | Cumplido; `docker compose up` no se probó en local |
 | Arquitectura documentada (spec 6) | `doc/architecture.md`, ADR 0013 a 0017 | `gates/qa.txt` | Cumplido |
 | Construido por la fábrica, con humano en el lazo | `spec/`, `.claude/agents/`, `hooks/`, `verification/` | Sección 8; `pipeline.md`; `reporte-fabrica.md` | Cumplido |
-| Entrega: PR con `Share-OK`, reporte y video | PR #2 del fork | Este reporte y su PDF | PR y reporte listos; video **PENDIENTE** |
+| Entrega: PR con `Share-OK`, reporte y video | PR #2 del fork | Este reporte y su PDF | Cumplido: PR, reporte y video |
 
 ## 10. Riesgos abiertos
 
@@ -297,4 +296,3 @@ con evidencia de observabilidad, optimización de costos y seguridad empresarial
 6. **Pendientes de `deploy`:**
    - `docker compose up` no se probó en local; la imagen solo la construye el CI.
    - `requirements.txt` no fija versiones.
-7. **PENDIENTE (persona):** grabar el video y agregar su enlace a este reporte y al PR.

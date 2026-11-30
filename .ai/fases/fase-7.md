@@ -64,3 +64,9 @@
 - **Grabar el video (persona)** y agregar su enlace a `REPORTE.md` (datos y riesgo 7), al PR y, después,
   regenerar el PDF.
 - **`reto/README.md` no enlaza todavía `REPORTE.md`.** No se tocó para no salir del alcance.
+
+## Corrección posterior: enlace del video
+La persona grabó el video y pasó su enlace (OneDrive). Se agregó a `reto/REPORTE.md` (datos de la entrega y fila
+de la sección 9) y a `.ai/pr-reto-4.md`. Se quitaron las marcas PENDIENTE y el riesgo 7, que ya no aplica, y se
+regeneró el PDF. `grep -n "PENDIENTE" reto/REPORTE.md` ya no encuentra nada. Sigue pendiente subir la rama y
+actualizar el PR.

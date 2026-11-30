@@ -15,6 +15,7 @@ La persona aprobó el plan y la publicación; no programó el producto.
   (las capturas y lo que prueba cada una están en `capturas/README.md`)
 - **Reporte final:** [`reto/REPORTE.md`](https://github.com/josemtzco/NextGenCode-M4-Agentes/blob/reto-4/reto/REPORTE.md)
   y su PDF, [`reto/evidencia/reporte-reto-m4.pdf`](https://github.com/josemtzco/NextGenCode-M4-Agentes/blob/reto-4/reto/evidencia/reporte-reto-m4.pdf)
+- **Video (5 min o menos):** <https://1drv.ms/v/c/fde642590cab8199/IQAPiWsIMcxQSpS8vSMgzfGlAQRW8WyCs-rW5RYlPSXzfc0?e=n4RCtB>
 - **Guion del video:** [`reto/evidencia/guion-video.md`](https://github.com/josemtzco/NextGenCode-M4-Agentes/blob/reto-4/reto/evidencia/guion-video.md)
 
 ## Por requisito
