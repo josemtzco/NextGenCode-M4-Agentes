@@ -1,0 +1,22 @@
+# Secretos: el .env con valores reales nunca se sube (.env.example sí)
+.env
+.env.*
+!.env.example
+
+# Entornos virtuales
+.venv/
+venv/
+
+# Cachés de Python y de herramientas
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Cobertura y resultados de pruebas
+.coverage
+.coverage.*
+htmlcov/
+test-results/
+uvicorn.log

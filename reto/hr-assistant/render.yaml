@@ -1,0 +1,31 @@
+# Blueprint de Render (spec/04-production.md, punto 7; ADR 0012).
+# Ningún secreto se escribe aquí: los que llevan sync: false se cargan en Render.
+services:
+  - type: web
+    # Igual que el repositorio, para no actualizar por error otro servicio de la cuenta
+    name: hr-assistant
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    # Render publica solo si el pipeline de CI pasa
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: MODEL_PROVIDER
+        value: gateway
+      - key: HIDE_INPUTS
+        value: "true"
+      - key: HIDE_OUTPUTS
+        value: "true"
+      # Secretos: Render pide su valor al crear el Blueprint
+      - key: API_KEYS
+        sync: false
+      - key: CF_ACCOUNT_ID
+        sync: false
+      - key: CF_API_TOKEN
+        sync: false
+      # LANGSMITH_API_KEY y CF_AIG_TOKEN son opcionales: si se usan, se agregan
+      # a mano en Render > Environment

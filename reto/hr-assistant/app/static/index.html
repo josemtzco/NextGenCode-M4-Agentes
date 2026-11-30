@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HR Assistant</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0;
+      background: #f4f5f7;
+      color: #1d2330;
+    }
+    main {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 24px 16px;
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin: 0 0 16px;
+    }
+    #conversation {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 200px;
+      margin-bottom: 16px;
+    }
+    .message {
+      padding: 12px 14px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      line-height: 1.4;
+    }
+    .user {
+      background: #dbe7ff;
+      align-self: flex-end;
+    }
+    .assistant {
+      background: #ffffff;
+      border: 1px solid #d5d9e0;
+    }
+    .error {
+      background: #fde2e1;
+      border: 1px solid #f3a6a3;
+    }
+    .tools {
+      display: block;
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: #5b6475;
+    }
+    form {
+      display: flex;
+      gap: 8px;
+    }
+    textarea {
+      flex: 1;
+      min-height: 48px;
+      padding: 10px;
+      font: inherit;
+      border: 1px solid #c2c8d2;
+      border-radius: 6px;
+    }
+    button {
+      padding: 0 18px;
+      font: inherit;
+      border: none;
+      border-radius: 6px;
+      background: #2952cc;
+      color: #ffffff;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: #8a9bd1;
+      cursor: wait;
+    }
+    .key-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .key-row input {
+      flex: 1;
+      padding: 8px 10px;
+      font: inherit;
+      border: 1px solid #c2c8d2;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>HR Assistant</h1>
+    <div class="key-row">
+      <label for="api-key">Clave de acceso</label>
+      <input id="api-key" data-testid="api-key" type="password"
+        autocomplete="off" spellcheck="false"
+        placeholder="Escribe tu clave de acceso">
+    </div>
+    <div id="conversation" data-testid="answer" aria-live="polite"></div>
+    <form id="ask-form">
+      <textarea id="question" data-testid="question"
+        placeholder="Pregunta por un empleado (EMP-0001) o un departamento"
+        aria-label="Pregunta"></textarea>
+      <button id="send" type="submit" data-testid="send">Enviar</button>
+    </form>
+  </main>
+  <script>
+    "use strict";
+
+    // Historial de la conversación: vive solo en el navegador (API sin estado).
+    const history = [];
+    const conversation = document.getElementById("conversation");
+    const form = document.getElementById("ask-form");
+    const questionInput = document.getElementById("question");
+    const sendButton = document.getElementById("send");
+    const keyInput = document.getElementById("api-key");
+    // La clave vive solo en sessionStorage: se borra al cerrar la pestaña.
+    const KEY_STORAGE_NAME = "hr-assistant-api-key";
+
+    // Lee la clave guardada en esta pestaña; si el navegador no deja, no hay.
+    function readStoredKey() {
+      try {
+        return window.sessionStorage.getItem(KEY_STORAGE_NAME) || "";
+      } catch (error) {
+        return "";
+      }
+    }
+
+    // Guarda la clave en sessionStorage, o la borra si el campo queda vacío.
+    function storeKey(value) {
+      try {
+        if (value) {
+          window.sessionStorage.setItem(KEY_STORAGE_NAME, value);
+        } else {
+          window.sessionStorage.removeItem(KEY_STORAGE_NAME);
+        }
+      } catch (error) {
+        // Sin almacenamiento, la clave se sigue tomando del campo.
+      }
+    }
+
+    keyInput.value = readStoredKey();
+    keyInput.addEventListener("input", () => storeKey(keyInput.value.trim()));
+
+    // Agrega una línea pequeña de detalle (herramientas o request_id) al mensaje.
+    function addDetail(item, text, testId) {
+      const line = document.createElement("span");
+      line.className = "tools";
+      if (testId) {
+        line.setAttribute("data-testid", testId);
+      }
+      line.textContent = text;
+      item.appendChild(line);
+    }
+
+    // Agrega un mensaje a la conversación pintando siempre con textContent.
+    // El request_id se muestra para que la persona lo pase a soporte.
+    function addMessage(kind, text, tools, requestId) {
+      const item = document.createElement("div");
+      item.className = "message " + kind;
+      const body = document.createElement("span");
+      body.textContent = text;
+      item.appendChild(body);
+      if (tools !== undefined) {
+        addDetail(
+          item,
+          tools.length
+            ? "Herramientas usadas: " + tools.join(", ")
+            : "Herramientas usadas: ninguna"
+        );
+      }
+      if (requestId) {
+        addDetail(item, "request_id: " + requestId, "request-id");
+      }
+      conversation.appendChild(item);
+      item.scrollIntoView({ block: "end" });
+    }
+
+    // Segundos de espera del encabezado Retry-After; 1 si no viene o no sirve.
+    function retryAfterSeconds(response) {
+      const seconds = parseInt(response.headers.get("Retry-After"), 10);
+      return Number.isFinite(seconds) && seconds > 0 ? seconds : 1;
+    }
+
+    // Traduce el código HTTP a un mensaje en español.
+    function errorMessage(response) {
+      const status = response.status;
+      if (status === 401) {
+        return "Clave inválida";
+      }
+      if (status === 429) {
+        return "Demasiadas preguntas; espera " + retryAfterSeconds(response) +
+          " segundos";
+      }
+      if (status === 422) {
+        return "La pregunta no es válida: no puede estar vacía ni ser demasiado larga.";
+      }
+      return "El asistente respondió con un error (" + status + "). Intenta de nuevo.";
+    }
+
+    async function ask(question) {
+      const payload = { question: question, history: history.slice() };
+      const apiKey = keyInput.value.trim();
+      storeKey(apiKey);
+      let response;
+      try {
+        response = await fetch("/ask", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-Key": apiKey,
+          },
+          body: JSON.stringify(payload),
+        });
+      } catch (error) {
+        addMessage(
+          "error",
+          "No se pudo conectar con el asistente. Revisa tu conexión."
+        );
+        return;
+      }
+      const headerId = response.headers.get("X-Request-ID");
+      if (!response.ok) {
+        addMessage("error", errorMessage(response), undefined, headerId);
+        return;
+      }
+      const data = await response.json();
+      history.push({ role: "user", content: question });
+      history.push({ role: "assistant", content: data.answer });
+      addMessage(
+        "assistant",
+        data.answer,
+        data.tools_used || [],
+        data.request_id || headerId
+      );
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const question = questionInput.value.trim();
+      if (!question) {
+        addMessage("error", "Escribe una pregunta antes de enviar.");
+        return;
+      }
+      addMessage("user", question);
+      questionInput.value = "";
+      sendButton.disabled = true;
+      try {
+        await ask(question);
+      } finally {
+        sendButton.disabled = false;
+        questionInput.focus();
+      }
+    });
+
+    questionInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit();
+      }
+    });
+  </script>
+</body>
+</html>

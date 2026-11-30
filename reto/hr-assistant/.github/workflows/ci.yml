@@ -1,0 +1,99 @@
+# Pipeline de CI del HR Assistant (spec/04-production.md, punto 6; ADR 0012).
+# Cuatro trabajos encadenados: si uno falla, los siguientes no corren y Render no publica.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  style:
+    name: style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      # Mismas opciones que la verificación qa de la fábrica
+      - name: pylint con 88 columnas
+        run: >-
+          python -m pylint app tests --max-line-length=88 --fail-under=10
+          --disable=missing-function-docstring,redefined-outer-name,too-few-public-methods
+
+  unit:
+    name: unit
+    needs: style
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Pruebas y BDD con cobertura de 80 % o más
+        run: python -m pytest tests -q --cov=app --cov-fail-under=80
+
+  e2e:
+    name: e2e
+    needs: unit
+    runs-on: ubuntu-latest
+    env:
+      # Clave de ejemplo solo para esta corrida: no es un secreto ni sirve en producción
+      CI_EXAMPLE_KEY: ci-example-key-0123456789
+      PORT: "8000"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Instalar Chromium para Playwright
+        run: python -m playwright install --with-deps chromium
+      - name: Arrancar el producto con el modelo simulado
+        env:
+          MODEL_PROVIDER: fake
+          API_KEYS: ci:${{ env.CI_EXAMPLE_KEY }}
+          RATE_LIMIT_PER_MINUTE: "1000"
+        run: |
+          nohup python -m uvicorn app.main:app --host 127.0.0.1 --port "$PORT" \
+            > uvicorn.log 2>&1 &
+          for _ in $(seq 1 40); do
+            if curl -sf "http://127.0.0.1:$PORT/health" > /dev/null; then
+              exit 0
+            fi
+            sleep 0.5
+          done
+          echo "El producto no respondió en /health"
+          cat uvicorn.log
+          exit 1
+      - name: Pruebas de Playwright
+        env:
+          E2E_API_KEY: ${{ env.CI_EXAMPLE_KEY }}
+        run: python -m pytest e2e -q --base-url "http://127.0.0.1:$PORT"
+      - name: Log del producto si algo falla
+        if: failure()
+        run: cat uvicorn.log
+
+  docker:
+    name: docker
+    needs: e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construir la imagen
+        run: docker build -t hr-assistant:ci .
