@@ -11,7 +11,7 @@ sistema multi-agente con observabilidad, costos y seguridad de producción. Las 
 | 3 | Correr `/factory hr-assistant` hasta que las compuertas pasen | implementada | ✅ |
 | 4 | Publicar en `hr-assistant` y operar en Render | implementada | ✅ |
 | 5 | Evidencias, copia final del producto y README del reto | implementada | ✅ |
-| 6 | PR en el fork (`reto-4` → `main`, `Share-OK`) y guion del video | pendiente | — |
+| 6 | PR en el fork (`reto-4` → `main`, `Share-OK`) y guion del video | implementada | — |
 | 7 | Reporte final de evidencia (`reto/REPORTE.md` + PDF) | pendiente | — |
 
 ## Fase 1 — Rama, carpeta `reto/`, copia de línea base y `.ai/`

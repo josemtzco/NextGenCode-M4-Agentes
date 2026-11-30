@@ -130,3 +130,19 @@
   - Dejar que `load-report.json` entre en la copia del producto.
 - **Por qué:** usa el producto tal como está desplegado, mide el costo por agente con el modelo real y no expone
   claves. Además, el diff de `hr-assistant/` queda solo con código del reto.
+
+## 2026-11-30 · Reto M4 (fase 6): idioma y forma de publicar el PR
+
+- **Decisión:**
+  - La descripción del PR va en español. La persona lo eligió como parte de la excepción de `reto/CLAUDE.md`,
+    aunque esa excepción no nombra los PRs y QA.md los pide en inglés. El código y los commits siguen como estaban.
+  - El texto del PR vive en `.ai/pr-reto-4.md`, para que la fase 7 le agregue el enlace al PDF con
+    `gh pr edit 2 --body-file`.
+  - Primero se subieron las fases 1 a 5 y se abrió el PR; después, el commit de la fase 6, con la URL real en el
+    log. Así no hace falta reescribir ni forzar el push.
+  - La etiqueta `Share-OK` no existía en el fork; se creó con `gh label create`.
+  - El PR aclara que toda la carpeta `reto/hr-assistant/` sale como nueva (la línea base entra en la fase 1) y
+    enlaza el commit de la fase 5 (`27a600b`) para ver solo los cambios del reto.
+- **Alternativas:** el PR en inglés (cumple QA.md, pero la evidencia y el evaluador están en español); hacer el commit
+  antes del PR y luego `--amend` con la URL (exige force push en una rama ya publicada).
+- **Por qué:** el PR queda coherente con la evidencia, y la historia publicada no se reescribe.
