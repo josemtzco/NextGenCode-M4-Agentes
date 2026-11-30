@@ -105,3 +105,14 @@
   - Dejar el `.tmp` (entraba en la imagen).
 - **Por qué:** cada cambio lo hace el dueño de esos archivos, y las compuertas y `qa-style` lo comprueban sin
   relajar ninguna regla.
+
+## 2026-11-30 · Reto M4 (fase 4): aceptar la publicación hecha al final de la fábrica
+
+- **Decisión:** el push a `hr-assistant` (`47d840f`), el despliegue en Render y las pruebas de humo y carga se
+  hicieron al cerrar `/factory`, antes del commit de la fase 3. La fase 4 los acepta como hechos: comprueba el CI y el
+  commit publicado, y documenta la evidencia (`output/production.txt`, `output/gates/production.txt`) en vez de
+  repetirlos.
+- **Alternativas:** repetir el push y las pruebas (el push no cambia nada, y las pruebas necesitan claves que no
+  deben pasar por el chat); rechazar la fase 3 por alcance (el producto y las compuertas no cambian).
+- **Por qué:** el estado desplegado es el que pide la fase, y el desorden quedó declarado en la verificación de la
+  fase 3 y en el log de la fase 4.
