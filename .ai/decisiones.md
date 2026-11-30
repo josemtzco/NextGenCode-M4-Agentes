@@ -146,3 +146,18 @@
 - **Alternativas:** el PR en inglés (cumple QA.md, pero la evidencia y el evaluador están en español); hacer el commit
   antes del PR y luego `--amend` con la URL (exige force push en una rama ya publicada).
 - **Por qué:** el PR queda coherente con la evidencia, y la historia publicada no se reescribe.
+
+## 2026-11-30 · Reto M4 (fase 7): criterios del reto y generación del PDF
+
+- **Decisión:**
+  - No hay rúbrica oficial (lo confirmó la persona). La sección 9 del reporte se arma con los criterios del
+    enunciado (`.ai/00-idea.md`) y los 6 puntos de `reto/spec/05-reto.md`, y el reporte dice que se derivaron así.
+  - El PDF lo genera `reto/scripts/report_pdf.py`: markdown → HTML con la librería `markdown` (solo para esa
+    corrida, con `uv run --with markdown`) e impresión con el Chromium de Playwright, que ya está instalado para
+    la compuerta e2e. El HTML intermedio queda en `output/`, que no se versiona.
+  - El reporte no usa diagramas mermaid (no se dibujan en el PDF); enlaza los de `doc/architecture.md`.
+  - Para la carga local se usan las cifras de `evidencia/gates/load.txt` (46.8 / 76.8 ms); `reporte-fabrica.md`
+    trae las de otra corrida (47.9 / 76.5 ms), y el reporte lo aclara.
+- **Alternativas:** pandoc o wkhtmltopdf (no están instalados); agregar `markdown` a `requirements.txt` (una
+  dependencia permanente para un solo uso); imprimir a mano desde el navegador (no se puede repetir).
+- **Por qué:** el PDF se regenera con un comando cada vez que cambie el reporte, sin instalar nada nuevo.
