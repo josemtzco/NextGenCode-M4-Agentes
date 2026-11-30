@@ -6,6 +6,9 @@ termina con código 2, la herramienta se bloquea y el agente lee el motivo.
 
 Sesión 4: dos reglas para todos, también para el orquestador. Nadie lee ``.env``,
 y nadie publica sin ``output/approved.txt``, que solo existe si una persona aprobó.
+
+Reto M4: cada dueño escribe su documento de ``doc/`` (security, observability,
+cost-report) y ``deploy`` escribe ``docker-compose.yml``.
 """
 
 import json
@@ -21,14 +24,19 @@ WRITABLE = {
     "qa-unit": ["product/tests/"],
     "qa-e2e": ["product/e2e/"],
     "qa-style": ["output/qa-review.md"],
-    "developer": ["product/app/", "product/data/", "product/requirements.txt"],
-    "observability": ["product/app/", "product/requirements.txt", "product/README.md"],
+    "developer": ["product/app/", "product/data/", "product/requirements.txt",
+                  "product/README.md", "product/.env.example"],
+    "observability": ["product/app/", "product/requirements.txt", "product/README.md",
+                      "product/.env.example", "product/doc/observability.md"],
     "costs": ["product/app/", "product/data/", "product/requirements.txt",
-              "product/README.md", "product/.env.example"],
+              "product/README.md", "product/.env.example",
+              "product/doc/cost-report.md"],
     "security": ["product/app/", "product/requirements.txt", "product/README.md",
-                 "product/.env.example", "product/doc/compliance-checklist.md"],
+                 "product/.env.example", "product/doc/compliance-checklist.md",
+                 "product/doc/security.md"],
     "deploy": ["product/Dockerfile", "product/.dockerignore", "product/render.yaml",
-               "product/.github/", "product/scripts/", "product/.gitignore"],
+               "product/.github/", "product/scripts/", "product/.gitignore",
+               "product/docker-compose.yml", "product/README.md"],
     "triage": ["output/triage.md"],
 }
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}

@@ -1,15 +1,18 @@
-# Fábrica del HR Assistant (Módulo 4, sesión 4)
+# Fábrica del HR Assistant (Módulo 4, reto)
 
-Los agentes construyen el producto en `product/` a partir de la especificación de `spec/`. Las personas dirigen,
-aprueban y comprueban: no programan.
+Los agentes construyen el producto en `product/` a partir de la especificación de `spec/`; la del reto es
+`spec/05-reto.md`. Las personas dirigen, aprueban y comprueban: no programan.
 
 - `/factory` corre la fábrica completa.
-- `.claude/agents/`: architect, qa-unit, developer, observability, qa-style, costs, qa-e2e,
-  security, deploy, triage.
+- `.claude/agents/`: architect, qa-unit, developer, costs, security, deploy, qa-e2e, observability, qa-style y
+  triage. Cada punto de `spec/05-reto.md` tiene un dueño.
 - `hooks/permissions.py`: cada agente escribe solo en sus carpetas; nadie lee `.env` y nadie publica sin
   `output/approved.txt`.
 - `hooks/activity_log.py`: bitácora de cada herramienta; `scripts/pipeline.py` dibuja el pipeline.
-- `verification/`: el código decide si un paso terminó bien, no el agente.
+- `verification/`: el código decide si un paso terminó bien, no el agente. La salida de cada compuerta queda en
+  `output/gates/<paso>.txt`.
+- `scripts/snapshot.py`: copia `product/` a `hr-assistant/` sin `.git` ni secretos. Esa copia es la que se
+  versiona en el fork.
 
 ## Reglas
 

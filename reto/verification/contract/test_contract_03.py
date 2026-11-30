@@ -1,5 +1,7 @@
 """Contrato de la sesión 3: cada respuesta dice qué modelo usó y cuánto costó."""
 
+from verification.server import get_metrics
+
 
 def ask(api, question):
     return api.post("/ask", json={"question": question}).json()
@@ -19,4 +21,4 @@ def test_complex_questions_go_to_the_large_model(api):
 
 def test_metrics_add_up_the_cost(api):
     ask(api, "¿Quién es EMP-0004?")
-    assert api.get("/metrics").json()["cost_usd"] > 0
+    assert get_metrics(api).json()["cost_usd"] > 0

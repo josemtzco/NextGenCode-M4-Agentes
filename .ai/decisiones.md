@@ -53,3 +53,36 @@
   permitida (se rompe cuando las líneas se mueven).
 - **Por qué:** la documentación de la sesión 4 usa ejemplos como `API_KEYS=local:mi-clave-local`, que no son
   secretos.
+
+## 2026-11-30 · Reto M4 (fase 2): scopes sin romper los contratos 01 a 04
+
+- **Decisión:** la fábrica arranca el producto con dos clientes, `factory` (sin scope, o sea `ask`) y
+  `monitor:<clave>:metrics`. Los contratos piden `/metrics` con `get_metrics()` (`verification/server.py`): manda
+  la clave de `monitor` y, si recibe 401, repite con `<clave>:metrics`, que es como el producto de la sesión 4 (sin
+  scopes) lee esa entrada. El contrato 02 acepta `latency_ms` con más llaves que `p50` y `p95` (llega `p99`).
+- **Alternativas:** dar `ask+metrics` a la clave de la fábrica (el producto actual la rechaza: rompe 01 a 04 hoy);
+  cambiar 02 y 03 para que usen solo la clave nueva (mismo problema); que una clave sin scope valga todo (contradice
+  el plan: sin scope vale `ask`).
+- **Por qué:** el criterio de la fase pide 01 a 04 en verde con el producto actual, y también deben pasar después del
+  reto. Un producto con scopes que rechace la clave correcta también rechaza la segunda, así que no oculta fallas.
+
+## 2026-11-30 · Reto M4 (fase 2): detalles de spec 05 que el plan no fijaba
+
+- **Decisión:**
+  - La caché de respuestas está apagada por omisión (`ANSWER_CACHE_TTL_SECONDS=0`). Se enciende en `render.yaml`
+    (300 s) y en la configuración optimizada de `evaluate`.
+  - `evaluate` pregunta cada caso con historial y además 2 veces sin historial, para que la caché se mida.
+  - `FAKE_LATENCY_MS` en el modelo simulado: el contrato comprueba el paralelo por tiempo (0.6 s juntos contra 1.2 s
+    en serie).
+  - La página muestra los agentes (`data-testid="agents"`, dueño `developer`) y `qa-e2e` agrega 2 pruebas (tope
+    de 8).
+  - `supervisor_route` es `rule:<destino>`, `llm:<destino>`, `single` o `cache`. `review` es
+    `{"passed", "issues"}`.
+  - `qa-unit` escribe de 25 a 40 pruebas y nombra los archivos por dueño. Cada agente corre las suyas con
+    `verification unit -k <palabra>`, que queda en `output/gates/unit-partial.txt` sin pisar la compuerta completa.
+  - `deploy` puede correr `verification load` y `qa` (antes no tenía Bash) y escribir en `product/README.md`.
+- **Alternativas:**
+  - Caché encendida por omisión: rompe el contrato 03 (`cost_usd > 0` en una pregunta repetida).
+  - Comprobar el paralelo leyendo el log: no distingue si los hilos corrieron juntos.
+  - Sin cambio en la página: `qa-e2e` no tendría nada nuevo que probar.
+- **Por qué:** cada punto de la spec tiene que poder comprobarse desde afuera, sin tocar lo de las sesiones 1 a 4.

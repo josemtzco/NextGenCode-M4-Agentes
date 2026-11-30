@@ -24,6 +24,12 @@ def write(agent, path, tool="Write"):
         ("qa-unit", "product/tests/test_agent.py"),
         ("developer", "product/app/main.py"),
         ("developer", "product/requirements.txt"),
+        ("developer", "product/.env.example"),
+        ("security", "product/doc/security.md"),
+        ("observability", "product/doc/observability.md"),
+        ("costs", "product/doc/cost-report.md"),
+        ("deploy", "product/docker-compose.yml"),
+        ("deploy", "product/scripts/load_test.py"),
     ],
 )
 def test_agent_can_write_in_its_folders(agent, path):
@@ -33,6 +39,20 @@ def test_agent_can_write_in_its_folders(agent, path):
 def test_developer_cannot_write_tests():
     reason = check(write("developer", "product/tests/test_agent.py"))
     assert "developer no puede escribir product/tests/test_agent.py" in reason
+
+
+@pytest.mark.parametrize(
+    "agent, path",
+    [
+        ("security", "product/doc/cost-report.md"),
+        ("costs", "product/doc/security.md"),
+        ("observability", "product/docker-compose.yml"),
+        ("developer", "product/doc/architecture.md"),
+        ("deploy", "product/app/main.py"),
+    ],
+)
+def test_each_owner_writes_only_its_own_reto_files(agent, path):
+    assert check(write(agent, path)) is not None
 
 
 def test_qa_unit_cannot_write_code():

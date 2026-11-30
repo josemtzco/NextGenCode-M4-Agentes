@@ -2,6 +2,8 @@
 
 import uuid
 
+from verification.server import get_metrics
+
 
 def test_every_response_carries_a_request_id(api):
     request_id = api.get("/health").headers["X-Request-ID"]
@@ -19,9 +21,9 @@ def test_the_client_request_id_is_kept(api):
 
 def test_metrics_report_latency_tokens_and_slo(api):
     api.post("/ask", json={"question": "¿Quién es EMP-0004?"})
-    metrics = api.get("/metrics").json()
+    metrics = get_metrics(api).json()
     assert metrics["requests"] >= 1
-    assert set(metrics["latency_ms"]) == {"p50", "p95"}
+    assert {"p50", "p95"} <= set(metrics["latency_ms"])
     assert metrics["tokens"]["input"] > 0
     assert isinstance(metrics["slo"]["met"], bool)
 
