@@ -57,3 +57,10 @@
 - **Las 3 capturas sin recortar siguen en disco y fuera de git:** `Render Deployment.png`,
   `Render Environment.png` y `cloufdlare-gateway-logs.png`. La persona debe borrarlas para que un `git add .`
   no las publique.
+
+## Corrección posterior a la verificación
+La verificación aprobó la fase, pero encontró que `guion-video.md` repetía la frase falsa de `reto/README.md`
+(«el diff de hr-assistant muestra solo lo que cambió la fábrica»). Por indicación de la persona, se corrigieron
+las dos frases antes de grabar: ahora dicen que lo que cambió la fábrica se ve en el commit de la fase 5
+(`27a600b`), y el README explica por qué la carpeta aparece como nueva en el PR. El pendiente del README queda
+resuelto. La persona borró las 3 capturas sin recortar.

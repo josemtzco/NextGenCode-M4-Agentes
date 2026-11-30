@@ -85,5 +85,5 @@ sección «Hallazgos» de [produccion-preguntas.md](produccion-preguntas.md#hall
 > datos de EMP-0001. El revisor no lo detectó, porque la regla de la especificación acepta un id que aparezca en
 > la pregunta. El producto cumple la spec; el hueco está en la regla. Queda como riesgo abierto, con la corrección
 > propuesta: exigir que haya una salida de herramienta para cada id citado.
-> Todo está en el PR: el diff de hr-assistant muestra solo lo que cambió la fábrica, y cada cifra de este video
-> está en la carpeta evidencia.
+> Todo está en el PR: el commit de la fase 5 muestra solo lo que cambió la fábrica en hr-assistant, y cada cifra
+> de este video está en la carpeta evidencia.

@@ -75,8 +75,11 @@ uv run python -m verification production https://<tu-servicio>.onrender.com
 
 ## Requisitos y evidencia
 
-El producto que se revisa es la copia [`hr-assistant/`](hr-assistant/). El diff de esa carpeta en el PR muestra
-solo lo que cambió la fábrica respecto a la sesión 4. Lo medido está en [`evidencia/`](evidencia/).
+El producto que se revisa es la copia [`hr-assistant/`](hr-assistant/). En el PR completo esa carpeta aparece
+como nueva, porque la línea base de la sesión 4 entra en el commit de la fase 1. Lo que cambió la fábrica
+respecto a la sesión 4 se ve en el commit de la fase 5
+([`27a600b`](https://github.com/josemtzco/NextGenCode-M4-Agentes/commit/27a600b)). Lo medido está en
+[`evidencia/`](evidencia/).
 
 | Requisito (`spec/05-reto.md`) | Dónde se cumple | Evidencia |
 | --- | --- | --- |
