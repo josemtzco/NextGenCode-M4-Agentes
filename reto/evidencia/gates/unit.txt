@@ -1,0 +1,36 @@
+........................................................................ [ 33%]
+........................................................................ [ 67%]
+.....................................................................    [100%]
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.16-final-0 _______________
+
+Name                   Stmts   Miss  Cover
+------------------------------------------
+app\__init__.py            0      0   100%
+app\agent.py             126      3    98%
+app\answer_cache.py       51      0   100%
+app\compliance.py         28      0   100%
+app\config.py            179      1    99%
+app\costs.py              21      1    95%
+app\directory.py          24      0   100%
+app\errors.py              1      0   100%
+app\guardrails.py         20      0   100%
+app\llm.py               146      8    95%
+app\main.py              287      0   100%
+app\observability.py     120      1    99%
+app\pii.py                82      0   100%
+app\prompts.py            11      1    91%
+app\request_hooks.py      37      0   100%
+app\resilience.py         42      2    95%
+app\reviewer.py           48      0   100%
+app\router.py             20      0   100%
+app\screening.py          46      0   100%
+app\security.py          100      2    98%
+app\specialists.py        13      0   100%
+app\supervisor.py         93      0   100%
+app\tracing.py            35      2    94%
+------------------------------------------
+TOTAL                   1530     21    99%
+Required test coverage of 80% reached. Total coverage: 98.63%
+213 passed in 3.20s
+[OK] unit

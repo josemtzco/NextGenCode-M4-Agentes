@@ -1,0 +1,15 @@
+fastapi
+uvicorn
+pydantic
+# Lee el archivo de `uvicorn ... --env-file .env`
+python-dotenv
+# Cliente HTTP del modelo real (MODEL_PROVIDER=gateway) y de las pruebas
+httpx
+langsmith
+pytest
+pytest-bdd
+pytest-cov
+# Estilo (pylint) y pruebas de punta a punta (Playwright) que corre el CI
+pylint
+pytest-playwright
+playwright
