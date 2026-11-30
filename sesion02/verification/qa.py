@@ -34,8 +34,10 @@ def problems(product: Path) -> list[str]:
     :rtype: list[str]
     """
     found = []
-    for path in sorted(product.rglob("*")):
-        relative = path.relative_to(product).as_posix()
+    # Ordena por texto, no por Path: WindowsPath ignora mayúsculas y el orden cambiaría.
+    names = sorted(p.relative_to(product).as_posix() for p in product.rglob("*"))
+    for relative in names:
+        path = product / relative
         is_text = path.suffix in {".py", ".md", ".html"}
         if is_text and has_emoji(path.read_text("utf-8")):
             found.append(f"emoji en {relative}")

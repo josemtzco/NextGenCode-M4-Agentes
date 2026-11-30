@@ -11,6 +11,9 @@ cuatro palancas de costo. Cada palanca se mide: si baja la calidad, no se usa.
    - Los tokens se leen de `usage.prompt_tokens` y `usage.completion_tokens`.
    - Si la llamada falla, la API responde `502 {"detail": "model unavailable", "request_id": ...}`.
    - Con `gateway`, faltar cualquiera de las tres variables `CF_*` impide arrancar.
+   - Si `CF_AIG_TOKEN` tiene valor, cada llamada lleva además `cf-aig-authorization: Bearer {CF_AIG_TOKEN}`
+     (gateway autenticado). Vacía: no se manda. Es secreta, como `CF_API_TOKEN`: nunca va al log, a los errores ni
+     a `repr`.
 2. **Palanca 1: enrutamiento.** Una regla en código (no otro modelo) elige el modelo por pregunta:
    - `MODEL_LARGE` si `ROUTING=false`, si la pregunta pasa de `ROUTER_MAX_CHARS` caracteres, o si contiene
      «compara», «resume», «explica», «por qué», «analiza» o «todos».
@@ -31,6 +34,7 @@ cuatro palancas de costo. Cada palanca se mide: si baja la calidad, no se usa.
 | Variable | Por omisión | Para qué |
 | --- | --- | --- |
 | `CF_ACCOUNT_ID`, `CF_GATEWAY_ID`, `CF_API_TOKEN` | vacías, `default`, vacía | Cuenta, gateway y token de Cloudflare (el token es secreto) |
+| `CF_AIG_TOKEN` | vacía | Token del gateway autenticado (secreto; opcional) |
 | `MODEL_SMALL` | `@cf/meta/llama-3.1-8b-instruct-fast` | Modelo barato |
 | `MODEL_LARGE` | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Modelo capaz |
 | `ROUTING` | `true` | Enrutamiento por pregunta |
